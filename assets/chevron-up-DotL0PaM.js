@@ -1,0 +1,1 @@
+import{ft as e}from"./index-cl2St9z6.js";var t=e(`ChevronUp`,[[`path`,{d:`m18 15-6-6-6 6`,key:`153udz`}]]);export{t};
