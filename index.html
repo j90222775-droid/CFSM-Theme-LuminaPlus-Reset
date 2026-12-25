@@ -92,15 +92,15 @@
         } catch {}
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-ByDuGxgc.js"></script>
+    <script type="module" crossorigin src="./assets/index-BB9uAz0W.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-3_BB9ymo.js">
     <link rel="modulepreload" crossorigin href="./assets/icons-DOhR4YGm.js">
     <link rel="modulepreload" crossorigin href="./assets/react-D86ky0l1.js">
     <link rel="modulepreload" crossorigin href="./assets/query-BGcLnGuW.js">
-    <link rel="modulepreload" crossorigin href="./assets/i18n-BG409dWM.js">
+    <link rel="modulepreload" crossorigin href="./assets/i18n-BBryKtNz.js">
     <link rel="modulepreload" crossorigin href="./assets/validation-BlKYVb2D.js">
-    <link rel="modulepreload" crossorigin href="./assets/useClock-D2Ub0gFI.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-gED27jJp.css">
+    <link rel="modulepreload" crossorigin href="./assets/useClock-CrOiMOrZ.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-D6nVx9-H.css">
     <meta name="theme-version" content="LuminaPlus v1.2.25" />
     <link rel="preload" href="./assets/inter-latin-wght-normal-B-_oQOMI.woff2" as="font" type="font/woff2" crossorigin />
   </head>
@@ -110,27 +110,76 @@
       // 启动看门狗：入口 JS / 预载块取不到（部署后边缘缓存现取 GitHub 文件时
       // 偶发 503、旧缓存引用已换版文件）时，React 根本起不来，整页白屏且
       // 没有任何提示或重试（2026-12-25 新版上线白屏）。这里不依赖主题代码：
-      // 10 秒后 #root 仍为空，就显示重试提示，并按 60 秒刹车自动穿透缓存
-      // 刷新一次（hash 路由保留）；刹车内只显示按钮，不打转。
+      // - 只认 SCRIPT 与 rel=modulepreload 的 LINK 报错（stylesheet/font/icon
+      //   取不到不白屏，不触发刷新）；
+      // - 明确资源失败才按 60 秒刹车自动穿透缓存刷新一次，刹车与 chunkReload
+      //   共用一把键（cfsm-luminaplus:chunk-reload-at），两边不打转；
+      // - 纯 10 秒超时（慢网/未知原因）只显示重试按钮，不自动刷新；
+      // - React 挂载成功（#root 有子节点）即摘掉 observer 与 error 监听。
       (() => {
         const root = document.getElementById("root");
         if (!root) return;
-        const KEY = "cfsm-luminaplus:boot-reload-at";
+        const KEY = "cfsm-luminaplus:chunk-reload-at";
         let timer = 0;
-        const showFallback = () => {
-          if (root.childElementCount > 0) return;
-          const reloadBusted = () => {
-            const url = new URL(window.location.href);
-            url.searchParams.set("_cfsm_v", String(Date.now()));
-            window.location.assign(url.href);
+        let observer = null;
+        const cleanup = () => {
+          window.clearTimeout(timer);
+          window.removeEventListener("error", onResourceError, true);
+          if (observer) observer.disconnect();
+          observer = null;
+        };
+        const reloadBusted = () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set("_cfsm_v", String(Date.now()));
+          window.location.assign(url.href);
+        };
+        // 看门狗在主题代码之前跑，拿不到 i18n：按浏览器语言出文案，口径与
+        // 主题 resolveLanguage 的 auto 分支一致（首选里先出现西语就西语、
+        // 先出现中文就中文，都没有用英文）。
+        const fallbackText = () => {
+          const languages =
+            Array.isArray(navigator.languages) && navigator.languages.length > 0
+              ? navigator.languages
+              : [navigator.language || ""];
+          for (const raw of languages) {
+            const value = String(raw).trim().toLowerCase();
+            if (value === "es" || value.startsWith("es-")) {
+              return {
+                lang: "es",
+                title: "La página no se pudo cargar",
+                body: "No se pudieron obtener algunos recursos. Recargar suele solucionarlo.",
+                retry: "Recargar",
+              };
+            }
+            if (value === "zh" || value.startsWith("zh-")) {
+              return {
+                lang: "zh-CN",
+                title: "页面加载失败",
+                body: "资源没取到，刷新一次通常就好。",
+                retry: "刷新重试",
+              };
+            }
+          }
+          return {
+            lang: "en",
+            title: "This page failed to load",
+            body: "Some resources couldn't be fetched. Reloading usually fixes it.",
+            retry: "Reload",
           };
+        };
+        const showFallback = (autoReload) => {
+          if (root.childElementCount > 0) return;
+          cleanup();
+          const text = fallbackText();
+          document.documentElement.lang = text.lang;
           root.innerHTML =
             '<div style="font-family:system-ui,sans-serif;padding:48px 24px;text-align:center">' +
-            '<p style="font-size:17px;font-weight:600;margin:0 0 8px">页面加载失败</p>' +
-            '<p style="font-size:14px;opacity:.65;margin:0 0 20px">资源没取到，刷新一次通常就好。</p>' +
-            '<button id="cfsm-boot-retry" style="font-size:15px;padding:10px 28px;border-radius:999px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit">刷新重试</button></div>';
+            '<p style="font-size:17px;font-weight:600;margin:0 0 8px">' + text.title + "</p>" +
+            '<p style="font-size:14px;opacity:.65;margin:0 0 20px">' + text.body + "</p>" +
+            '<button id="cfsm-boot-retry" style="font-size:15px;padding:10px 28px;border-radius:999px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit">' + text.retry + "</button></div>";
           const button = document.getElementById("cfsm-boot-retry");
           if (button) button.addEventListener("click", reloadBusted);
+          if (!autoReload) return;
           try {
             const now = Date.now();
             const last = Number(window.sessionStorage.getItem(KEY));
@@ -140,26 +189,24 @@
             }
           } catch {}
         };
-        timer = window.setTimeout(showFallback, 10000);
-        // 入口脚本/预载块明确加载失败时不用干等 10 秒白屏。
-        window.addEventListener(
-          "error",
-          (event) => {
-            const target = event.target;
-            if (
-              target &&
-              (target.tagName === "SCRIPT" || target.tagName === "LINK") &&
-              root.childElementCount === 0
-            ) {
-              window.clearTimeout(timer);
-              timer = window.setTimeout(showFallback, 1500);
-            }
-          },
-          true,
-        );
-        new MutationObserver(() => {
-          if (root.childElementCount > 0) window.clearTimeout(timer);
-        }).observe(root, { childList: true });
+        const onResourceError = (event) => {
+          const target = event.target;
+          if (!target || root.childElementCount > 0) return;
+          const isScript = target.tagName === "SCRIPT";
+          const isModulePreload =
+            target.tagName === "LINK" &&
+            typeof target.rel === "string" &&
+            target.rel.split(/\s+/).includes("modulepreload");
+          if (!isScript && !isModulePreload) return;
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => showFallback(true), 1500);
+        };
+        timer = window.setTimeout(() => showFallback(false), 10000);
+        window.addEventListener("error", onResourceError, true);
+        observer = new MutationObserver(() => {
+          if (root.childElementCount > 0) cleanup();
+        });
+        observer.observe(root, { childList: true });
       })();
     </script>
   </body>
